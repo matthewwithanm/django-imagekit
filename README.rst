@@ -113,6 +113,39 @@ ImageFields.
     constructed based on the source image and the spec.
 
 
+To preserve EXIF metadata for a JPEG upload, pass a custom ``ImageSpec`` instead
+of fixed ``options``. Compute the Pillow save options from that upload::
+
+    from django.db import models
+    from PIL import Image
+
+    from imagekit import ImageSpec
+    from imagekit.models import ProcessedImageField
+
+
+    class KeepExif(ImageSpec):
+        format = "JPEG"
+
+        @property
+        def options(self):
+            position = self.source.tell()
+            try:
+                with Image.open(self.source) as original:
+                    exif = original.info.get("exif")
+            finally:
+                self.source.seek(position)
+            return {"exif": exif} if exif else {}
+
+
+    class Profile(models.Model):
+        avatar = ProcessedImageField(upload_to="avatars/", spec=KeepExif)
+
+Use ``spec=`` instead of the field's ``processors``, ``format``, and ``options``
+arguments. Only copy metadata you intend to publish: EXIF may contain location
+information, and orientation metadata can become stale if processors rotate the
+image. This example does not rotate the image.
+
+
 Defining Specs Outside of Models
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
