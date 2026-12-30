@@ -100,7 +100,7 @@ class ModelSignalRouter:
                     continue
 
                 file = getattr(instance, attname)
-                if file and old_hashes.get(attname) != new_hashes[attname]:
+                if file and (created or old_hashes.get(attname) != new_hashes[attname]):
                     self.dispatch_signal(source_saved, file, sender, instance,
                                          attname)
 
@@ -112,9 +112,12 @@ class ModelSignalRouter:
             field.name: field
             for field in instance._meta.local_fields
             if field.name in source_fields}
+        # Hash the file value itself (as update_source_hashes does), not the
+        # field object. Read __dict__ directly so post_init doesn't touch the
+        # descriptor and trigger a query for deferred fields (issue #295).
         instance._ik['source_hashes'] = {
-            attname: hash(file_field)
-            for attname, file_field in local_fields.items()}
+            attname: hash(instance.__dict__.get(attname))
+            for attname in local_fields}
 
     def dispatch_signal(self, signal, file, model_class, instance, attname):
         """
